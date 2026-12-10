@@ -209,10 +209,15 @@ test('a real DSH installation can be patched, verified, and restored', async (t)
     const archive = await readArchive(copy);
     const entry = getEntry(archive.header, 'lib/main.js');
     assert.ok(entry, 'the real archive must contain lib/main.js');
-    const original = (
+    const onDisk = (
       await readEntry(copy, entry, archive.layout.dataOffset)
     ).toString('utf8');
-    const originalSize = entry.size;
+
+    // The installation may already be patched; start from a clean baseline so
+    // this test measures the patch, not whatever state the machine is in.
+    const original = isPatched(onDisk) ? unpatchText(onDisk).text : onDisk;
+    assert.equal(isPatched(original), false);
+    const originalSize = Buffer.byteLength(original, 'utf8');
 
     const patchedText = patchText(original);
     assert.equal(patchedText.applied.length, EDITS.length);
