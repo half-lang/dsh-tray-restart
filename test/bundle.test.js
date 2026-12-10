@@ -148,10 +148,13 @@ const VALID_TOKENS = new Set([
   '--dsw-alias-brand-primary',
   '--dsw-alias-label-primary',
   '--dsw-alias-label-secondary',
+  '--dsw-alias-settings-card-fill',
+  '--dsw-alias-settings-card-stroke',
   '--dsw-alias-state-error-primary',
   '--dsw-alias-state-idle-primary',
   '--dsw-alias-state-success-primary',
   '--dsw-alias-state-warn-primary',
+  '--dsw-radius-xl',
   '--dsw-specific-sidebar-fill',
 ]);
 

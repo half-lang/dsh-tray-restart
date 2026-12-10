@@ -85,15 +85,15 @@ window.__ModuleLoader__.load({
 .dtr-page { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 24px; }
 .dtr-lede { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
 .dtr-card {
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  padding: 14px 16px;
-  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  padding: 16px 18px;
+  background: var(--dsw-alias-settings-card-fill);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.dtr-card-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dtr-card-title { margin: 0; font-size: 14px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .dtr-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.6; }
 .dtr-row-label { min-width: 92px; flex: 0 0 auto; color: var(--dsw-alias-label-secondary); }
 .dtr-row-value { color: var(--dsw-alias-label-primary); word-break: break-word; }
@@ -103,7 +103,6 @@ window.__ModuleLoader__.load({
 .dtr-command-note { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }
 .dtr-state { border-color: var(--dsw-alias-border-l2); }
 .dtr-state-text { margin: 0; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.6; }
-.dtr-steps { margin: 0; padding-left: 18px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.8; }
 .dtr-note { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.7; }
 .dtr-inline-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -217,7 +216,8 @@ window.__ModuleLoader__.load({
           if (typeof locale.bind === 'function') translate = locale.bind(NS);
         }
 
-        const removeStyle = ctx.effect(() => {
+        // Each ctx.effect owns its own cleanup; nothing is released twice.
+        ctx.effect(() => {
           const style = document.createElement('style');
           style.dataset.dshTrayRestart = '';
           style.textContent = CSS;
@@ -227,7 +227,7 @@ window.__ModuleLoader__.load({
           };
         }, 'dsh-tray-restart: styles');
 
-        const removeSection = slots.inject('settings.section', () =>
+        slots.inject('settings.section', () =>
           slots.register(
             {
               name: 'settings.section',
@@ -239,14 +239,6 @@ window.__ModuleLoader__.load({
             },
             makePage(translate),
           ),
-        );
-
-        ctx.effect(
-          () => () => {
-            removeSection();
-            removeStyle();
-          },
-          'dsh-tray-restart: teardown',
         );
       },
     };
