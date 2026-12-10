@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "托盘重启",
+    "description": "为 DeepSeek Harness 的系统托盘菜单增加一行「重启」。托盘图标属于 Electron 主进程，任何插件都无法触及，因此本插件改为管理一次经过校验的 app.asar 补丁：/tray-restart status 查看当前状态，/tray-restart apply 备份归档、插入菜单项及其重启回调，再重新读取归档进行校验，/tray-restart restore 恢复逐字节一致的原始文件。仅限 Windows；DSH 升级会替换 app.asar，需要重新打补丁。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

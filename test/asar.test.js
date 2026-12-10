@@ -24,8 +24,8 @@ import {
   readArchive,
   readEntry,
   replaceEntry,
-} from '../src/asar.js';
-import { APPLIED_MARKERS, EDITS, isPatched, patchText, unpatchText } from '../src/patch.js';
+} from '../lib/asar.js';
+import { APPLIED_MARKERS, EDITS, isPatched, patchText, unpatchText } from '../lib/patch.js';
 
 /** Build a minimal but format-accurate archive from a path -> Buffer map. */
 async function writeFixtureArchive(archivePath, files) {

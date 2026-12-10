@@ -1,26 +1,49 @@
 {
   "name": "dsh-tray-restart",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Add a Restart item to the DeepSeek Harness system tray menu, with a verified backup and one-command rollback.",
   "type": "module",
   "license": "MIT",
+  "main": "index.js",
   "bin": {
     "dsh-tray-restart": "./bin/dsh-tray-restart.js"
   },
   "exports": {
-    ".": "./src/patch.js",
-    "./asar": "./src/asar.js"
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
+    "index.js",
+    "client.js",
+    "lib",
     "bin",
-    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
     "README.md",
     "README.zh.md",
     "LICENSE"
   ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "check": "node --check bin/dsh-tray-restart.js && node --check src/asar.js && node --check src/patch.js && node --check src/locate.js"
+    "check": "node --check index.js && node --check client.js && node --check bin/dsh-tray-restart.js && node --check lib/asar.js && node --check lib/patch.js && node --check lib/locate.js"
   },
   "engines": {
     "node": ">=20"
@@ -28,6 +51,7 @@
   "keywords": [
     "deepseek-harness",
     "dsh",
+    "dsh-plugin",
     "tray",
     "restart",
     "asar",

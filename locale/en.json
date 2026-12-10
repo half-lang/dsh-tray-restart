@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tray restart",
+    "description": "Adds a Restart row to the DeepSeek Harness system tray menu. The tray belongs to the Electron main process, which no plugin can reach, so this bundle manages a verified patch to the packaged app.asar instead: /tray-restart status reports the current state, /tray-restart apply backs up the archive, inserts the menu row and its relaunch callback, then re-reads the archive to verify, and /tray-restart restore puts the byte-identical original back. Windows only; a DSH update replaces app.asar and needs the patch re-applied.",
+    "detail": "docs/DETAIL.md"
+  }
+}

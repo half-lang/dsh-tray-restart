@@ -1,56 +1,48 @@
 #!/usr/bin/env node
 /**
- * dsh-tray-restart — add a "Restart" item to the DeepSeek Harness tray menu.
+ * dsh-tray-restart — command-line front end for the bundle's tray patch.
  *
- * The tray icon of the DSH desktop app is owned by the Electron main process,
- * so no Web plugin can add a row to it. This tool edits the packaged shell
- * (`resources/app.asar`) in place, keeping a verified backup so `restore`
- * always returns the installation to its exact previous state.
+ * The same work is available inside DeepSeek Harness as `/tray-restart`; this
+ * entry point exists for the cases where the app cannot be started, or where a
+ * shell is more convenient than the composer.
  *
  * Commands:
- *   status   Report whether the installation is found and whether it is patched.
- *   apply    Back up app.asar, then add the tray "Restart" item.
- *   restore  Put the original app.asar back from the backup.
- *   verify   Re-read the archive and check the patch is present and consistent.
+ *   status   Report the installation and whether the tray patch is applied.
+ *   apply    Back up app.asar and add the tray "Restart" item.
+ *   restore  Put the original app.asar back.
+ *   verify   Re-read the archive and confirm the patch is intact and reversible.
  */
 
-import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getEntry, listEntries, readArchive, readEntry, replaceEntry } from '../src/asar.js';
-import { EDITS, isPatched, patchText, unpatchText } from '../src/patch.js';
-import { findInstallations, requireInstallation } from '../src/locate.js';
+import { getEntry, listEntries, readArchive, readEntry, replaceEntry } from '../lib/asar.js';
+import { EDITS, isPatched, patchText, unpatchText } from '../lib/patch.js';
+import { findInstallations, requireInstallation } from '../lib/locate.js';
 
 const TARGET_ENTRY = 'lib/main.js';
 const BACKUP_DIR_NAME = 'dsh-tray-restart-backups';
-const HERE = dirname(fileURLToPath(import.meta.url));
-const TOOL_ROOT = resolve(HERE, '..');
-
-/** Where backups for one installation live. */
-function backupDir(resourcesDir) {
-  return join(resourcesDir, BACKUP_DIR_NAME);
-}
-
-/** Stable name for this installation's backup file. */
-function backupPath(resourcesDir) {
-  return join(backupDir(resourcesDir), 'app.asar.orig');
-}
+const TOOL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Print a line of human-readable output. */
 function say(message) {
   process.stdout.write(`${message}\n`);
 }
 
-/** Hash a file so a backup can be proven byte-identical. */
-async function sha256File(path) {
-  const buffer = await readFile(path);
-  return createHash('sha256').update(buffer).digest('hex');
+/** Path of one installation's backup. */
+function backupPath(resourcesDir) {
+  return join(resourcesDir, BACKUP_DIR_NAME, 'app.asar.orig');
 }
 
-/** Read the patched target text out of an installation. */
+/** Hash a file so a backup can be proven byte-identical. */
+async function sha256File(path) {
+  return createHash('sha256').update(await readFile(path)).digest('hex');
+}
+
+/** Read `lib/main.js` and its archive metadata. */
 async function readTarget(resourcesDir) {
   const asarPath = join(resourcesDir, 'app.asar');
   const archive = await readArchive(asarPath);
@@ -62,42 +54,37 @@ async function readTarget(resourcesDir) {
   return { asarPath, archive, entry, text: buffer.toString('utf8') };
 }
 
-/** Read the shell version from the archive's package.json. */
+/** Read the shell version out of the archive. */
 async function readShellVersion(archive, asarPath) {
   const entry = archive.header.files?.['package.json'];
   if (entry === undefined) return undefined;
   const buffer = await readEntry(asarPath, entry, archive.layout.dataOffset);
   try {
     const manifest = JSON.parse(buffer.toString('utf8'));
-    return { name: manifest.name, version: manifest.version, commit: manifest.dshBuildCommit };
+    return { name: manifest.name, version: manifest.version };
   } catch {
     return undefined;
   }
 }
 
-/** Report one installation's state. */
+/** Report one installation. */
 async function describe(resourcesDir) {
   const { asarPath, archive, text } = await readTarget(resourcesDir);
-  const shell = await readShellVersion(archive, asarPath);
-  const patched = isPatched(text);
-  const backup = backupPath(resourcesDir);
   return {
     resourcesDir,
     asarPath,
-    shell,
-    patched,
+    shell: await readShellVersion(archive, asarPath),
+    patched: isPatched(text),
     entries: listEntries(archive.header).length,
-    backupExists: existsSync(backup),
-    backupPath: backup,
+    backupExists: existsSync(backupPath(resourcesDir)),
+    backupPath: backupPath(resourcesDir),
   };
 }
 
 /** `status` — never writes. */
 async function commandStatus(options) {
-  const installations = findInstallations(options.app);
-  if (installations.length === 0) {
-    requireInstallation(options.app);
-  }
+  const installations = findInstallations(options.app, [TOOL_ROOT]);
+  if (installations.length === 0) requireInstallation(options.app);
   for (const installation of installations) {
     const info = await describe(installation.resourcesDir);
     say(`installation : ${info.resourcesDir}`);
@@ -109,53 +96,7 @@ async function commandStatus(options) {
     say(`backup       : ${info.backupExists ? info.backupPath : 'none'}`);
     say('');
   }
-  if (installations.length > 1) {
-    say('Multiple installations were found; pass --app to select one.');
-  }
-}
-
-/** `apply` — back up, patch, verify. */
-async function commandApply(options) {
-  const installation = requireInstallation(options.app);
-  const { resourcesDir } = installation;
-  const { asarPath, archive, text } = await readTarget(resourcesDir);
-
-  if (isPatched(text)) {
-    say('The tray patch is already applied; nothing to do.');
-    return 0;
-  }
-
-  const backup = backupPath(resourcesDir);
-  if (!existsSync(backup)) {
-    await mkdir(backupDir(resourcesDir), { recursive: true });
-    await copyFile(asarPath, backup);
-    const [sourceHash, backupHash] = await Promise.all([sha256File(asarPath), sha256File(backup)]);
-    if (sourceHash !== backupHash) {
-      throw new Error('backup verification failed; the installation was not modified');
-    }
-    say(`backup       : ${backup}`);
-  } else {
-    say(`backup       : ${backup} (reused)`);
-  }
-
-  const result = patchText(text);
-  if (result.applied.length === 0) {
-    say('Nothing to change.');
-    return 0;
-  }
-
-  const outcome = await replaceEntry(asarPath, TARGET_ENTRY, (current) => {
-    const applied = patchText(current.toString('utf8'));
-    return Buffer.from(applied.text, 'utf8');
-  });
-  say(`patched      : ${outcome.entryPath} (${outcome.oldSize} -> ${outcome.newSize} bytes)`);
-  for (const edit of EDITS) say(`  - ${edit.description}`);
-
-  await verifyOrRestore(resourcesDir, backup);
-  say('');
-  say('Done. Quit DeepSeek Harness completely, then start it again:');
-  say('  right-click the tray icon and choose "Restart".');
-  return 0;
+  if (installations.length > 1) say('Multiple installations found; pass --app to select one.');
 }
 
 /** Re-read the archive after writing; restore the backup if the result is wrong. */
@@ -170,6 +111,43 @@ async function verifyOrRestore(resourcesDir, backup) {
     say('verification failed; the original app.asar was restored from the backup');
   }
   throw new Error('the patched archive did not verify');
+}
+
+/** `apply` — back up, patch, verify. */
+async function commandApply(options) {
+  const installation = requireInstallation(options.app);
+  const { resourcesDir } = installation;
+  const { asarPath, text } = await readTarget(resourcesDir);
+
+  if (isPatched(text)) {
+    say('The tray patch is already applied; nothing to do.');
+    return 0;
+  }
+
+  const backup = backupPath(resourcesDir);
+  if (!existsSync(backup)) {
+    await mkdir(dirname(backup), { recursive: true });
+    await copyFile(asarPath, backup);
+    const [sourceHash, backupHash] = await Promise.all([sha256File(asarPath), sha256File(backup)]);
+    if (sourceHash !== backupHash) {
+      throw new Error('backup verification failed; the installation was not modified');
+    }
+    say(`backup       : ${backup}`);
+  } else {
+    say(`backup       : ${backup} (reused)`);
+  }
+
+  const outcome = await replaceEntry(asarPath, TARGET_ENTRY, (current) =>
+    Buffer.from(patchText(current.toString('utf8')).text, 'utf8'),
+  );
+  say(`patched      : ${outcome.entryPath} (${outcome.oldSize} -> ${outcome.newSize} bytes)`);
+  for (const edit of EDITS) say(`  - ${edit.description}`);
+
+  await verifyOrRestore(resourcesDir, backup);
+  say('');
+  say('Done. Quit DeepSeek Harness completely, then start it again:');
+  say('  right-click the tray icon and choose "Restart".');
+  return 0;
 }
 
 /** `restore` — put the original archive back. */
@@ -204,8 +182,7 @@ async function commandVerify(options) {
   say(`tray patch   : ${info.patched ? 'applied' : 'not applied'}`);
   if (info.patched) {
     const { text } = await readTarget(info.resourcesDir);
-    const removed = unpatchText(text);
-    if (isPatched(removed.text)) throw new Error('the patch cannot be removed cleanly');
+    if (isPatched(unpatchText(text).text)) throw new Error('the patch cannot be removed cleanly');
     say('reversible   : yes');
   }
   return info.patched ? 0 : 2;
@@ -233,7 +210,7 @@ function parseArgs(argv) {
 const HELP = `dsh-tray-restart — add a Restart item to the DeepSeek Harness tray menu
 
 Usage:
-  node bin/dsh-tray-restart.js <command> [--app <resources-dir>]
+  dsh-tray-restart <command> [--app <resources-dir>]
 
 Commands:
   status    Show the installation, shell version, and patch state.
@@ -245,9 +222,8 @@ Options:
   -a, --app <dir>   Directory containing app.asar (default: auto-detect).
   -h, --help        Show this help.
 
-The tool patches the packaged Electron shell, because the tray icon belongs to
-the main process and cannot be extended by a Web plugin. Close DeepSeek Harness
-completely before running "apply", so the running app cannot overwrite the file.
+The same commands are available inside DeepSeek Harness as /tray-restart.
+Close the app completely before running "apply", so it cannot rewrite the file.
 `;
 
 async function main() {

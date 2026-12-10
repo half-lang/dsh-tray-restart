@@ -1,0 +1,5 @@
+# Bundle patch: insert the one plugin row this package provides.
+# The row id equals the package name, so the Host and Client halves pair up.
+- insert:
+    - id: dsh-tray-restart
+      name: dsh-tray-restart

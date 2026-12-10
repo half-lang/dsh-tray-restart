@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <rect width="640" height="300" rx="20" fill="#f3f5f9"/>
+
+  <!-- Taskbar corner with tray icons -->
+  <rect x="40" y="40" width="150" height="220" rx="12" fill="#e3e9f2"/>
+  <circle cx="86" cy="86" r="14" fill="#c6d1e0"/>
+  <circle cx="132" cy="86" r="14" fill="#c6d1e0"/>
+  <circle cx="86" cy="132" r="14" fill="#c6d1e0"/>
+  <circle cx="132" cy="132" r="14" fill="#c6d1e0"/>
+  <circle cx="86" cy="178" r="14" fill="#c6d1e0"/>
+
+  <!-- The tray icon, highlighted -->
+  <circle cx="132" cy="224" r="24" fill="#dbe6f4"/>
+  <path d="M132 240a16 16 0 1 1 13.9-8" fill="none" stroke="#247bbf" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M146 216v12h-12" fill="none" stroke="#247bbf" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Pointer -->
+  <path d="M150 232l24 13-10 2 5 12-5 2-5-12-9 5z" fill="#33404f"/>
+
+  <!-- Context menu: Open / separator / Restart (highlighted) / Quit -->
+  <rect x="286" y="88" width="290" height="166" rx="12" fill="#ffffff" stroke="#c3cedd" stroke-width="2"/>
+
+  <!-- Row 1: open -->
+  <circle cx="316" cy="120" r="7" fill="#aab8c9"/>
+  <rect x="336" y="115" width="150" height="9" rx="4.5" fill="#c6d1e0"/>
+
+  <line x1="304" y1="146" x2="558" y2="146" stroke="#e2e8f1" stroke-width="2"/>
+
+  <!-- Row 2: restart, highlighted -->
+  <rect x="296" y="156" width="270" height="40" rx="7" fill="#e6f0fb"/>
+  <path d="M318 182a9 9 0 1 1 7.8-4.5" fill="none" stroke="#247bbf" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M326 169v7h-7" fill="none" stroke="#247bbf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="344" y="171" width="112" height="10" rx="5" fill="#247bbf"/>
+
+  <!-- Row 3: quit, immediately after restart (no separator in the real menu) -->
+  <circle cx="316" cy="222" r="7" fill="#aab8c9"/>
+  <rect x="336" y="217" width="128" height="9" rx="4.5" fill="#c6d1e0"/>
+</svg>

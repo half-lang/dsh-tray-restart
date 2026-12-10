@@ -1,10 +1,9 @@
 # dsh-tray-restart
 
-Add a **Restart** item to the DeepSeek Harness system tray menu.
+A DeepSeek Harness bundle that adds a **Restart** item to the system tray menu.
 
-DeepSeek Harness's tray menu currently offers only *Open* and *Quit*. This tool
-adds a *Restart* row between them, so a full relaunch is one right-click away
-instead of quit-then-relaunch-by-hand.
+DeepSeek Harness's tray menu offers only *Open* and *Quit*. This bundle adds a
+*Restart* row between them, so a full relaunch is one right-click away.
 
 ```
 Tray icon → right-click
@@ -17,57 +16,67 @@ Tray icon → right-click
 └──────────────────┘
 ```
 
-## Why this is not a plugin
+## Install
 
-The tray icon belongs to the **Electron main process** (`lib/main.js` of
-`@deepseek-ai/dsh-desktop`). DSH plugins run either in the Host Node process or
-in the browser renderer, and neither can reach `Tray`, `Menu`, or `app.relaunch()`.
-There is no IPC channel for restarting the app either, so no Web plugin can
-provide this behaviour.
+Install the bundle from **Settings → Plugins**, or from a shell:
 
-This tool therefore patches the packaged shell directly, the same way other
-desktop-shell tweaks work. It is deliberately conservative:
+```sh
+dsh plugin install dsh-tray-restart
+```
 
-- it changes **one file** (`lib/main.js`) inside `resources/app.asar`;
-- it **inserts** two small blocks and reuses the `restartApplication` string the
-  shell already ships in all eight of its locales, so no locale table is edited;
+Then, in any session:
+
+```
+/tray-restart apply
+```
+
+Quit DeepSeek Harness completely, start it again, and right-click the tray icon.
+The bundle also adds **Settings → Tray restart**, which explains the patch and
+shows the same commands.
+
+## Why a bundle patches the shell
+
+The tray icon is created by the **Electron main process**
+(`lib/main.js` of `@deepseek-ai/dsh-desktop`). A DSH plugin runs in the Host Node
+process or in the browser renderer, and neither can reach `Tray`, `Menu`, or
+`app.relaunch()`; the shell also exposes no IPC channel for restarting the app.
+
+So the menu row cannot be created at runtime by any plugin. What this bundle does
+is manage a small, verified patch to the packaged `resources/app.asar`:
+
+- it changes **one file** (`lib/main.js`) inside the archive;
+- it **inserts** two blocks and reuses the `restartApplication` string the shell
+  already ships in all eight of its locales, so no locale table is edited;
 - it keeps a **verified backup** before touching anything;
 - `restore` returns the installation to a **byte-identical** original.
 
-## Requirements
+The Host half runs the patch; the Client half documents it in Settings. That
+split is honest about the mechanism: the plugin cannot toggle the tray row the
+way a preference would, so it does not pretend to.
 
-- DeepSeek Harness **Desktop** on Windows (the tray exists only on Windows).
-- Node.js 20 or newer.
-- The app must be **fully closed** while you run `apply`.
+## Commands
 
-Tested against `@deepseek-ai/dsh-desktop` 0.2.2-rc.5.
-
-## Usage
-
-```sh
-# 1. Look before you touch
-node bin/dsh-tray-restart.js status --app "C:\Program Files\DeepSeek Harness\resources"
-
-# 2. Close DeepSeek Harness completely (check the tray for a leftover icon)
-
-# 3. Patch
-node bin/dsh-tray-restart.js apply --app "C:\Program Files\DeepSeek Harness\resources"
-
-# 4. Start DeepSeek Harness and right-click the tray icon
-```
-
-`--app` points at the directory that contains `app.asar`. When it is omitted the
-tool searches the working directory, the executable's directory, and their
-parents, and refuses to guess if more than one installation is found.
-
-### Commands
+Available as `/tray-restart` in any session, and as a CLI for when the app cannot
+be started.
 
 | Command | Effect |
 | --- | --- |
-| `status` | Reports the installation, shell version, patch state, and backup. Read-only. |
+| `status` | Reports the installation, archive size, patch state, and backup. Read-only. The CLI also prints the shell version. |
 | `apply` | Backs up `app.asar`, inserts the tray item, re-reads the archive to verify. |
 | `restore` | Copies the backup back and verifies the hash. |
-| `verify` | Re-reads the archive, checks the patch is present and reversible. |
+| `verify` | CLI only. Re-reads the archive, checks the patch is present and reversible. |
+
+The CLI takes the same subcommands:
+
+```sh
+node bin/dsh-tray-restart.js status --app "C:\Program Files\DeepSeek Harness\resources"
+node bin/dsh-tray-restart.js apply  --app "C:\Program Files\DeepSeek Harness\resources"
+node bin/dsh-tray-restart.js restore --app "C:\Program Files\DeepSeek Harness\resources"
+```
+
+`--app` points at the directory that contains `app.asar`. When it is omitted the
+tool searches the working directory, `DSH_INSTALL_DIR`, the executable's
+directory, and their parents, and refuses to guess if it finds more than one.
 
 Exit codes: `0` success, `1` failure, `2` `verify` found the patch missing.
 
@@ -93,7 +102,7 @@ restart: () => {
 
 `quitWithoutConfirmation()` is the shell's own helper for "this must stop now,
 the caller already decided". It sets the same skip flag the shell's crash-recovery
-restart uses, so `Restart` does not ask the quit-confirmation question and does
+restart uses, so *Restart* does not ask the quit-confirmation question and does
 not double-prompt when tasks are running.
 
 The two anchors must each match **exactly once**. If a DSH build changes that
@@ -119,11 +128,13 @@ untouched rather than guessing.
 ## Limitations
 
 - Windows only. The tray icon is created under `process.platform === "win32"`.
-- A DSH update replaces `app.asar`, which removes the patch. Re-run `apply`
-  afterwards; the tool detects the fresh archive and patches it again.
+- The row appears after one restart. The patch cannot take effect in the process
+  that is already running, because that process has already read `app.asar`.
+- A DSH update replaces `app.asar`, which removes the patch. Run
+  `/tray-restart apply` again afterwards; the tool detects the fresh archive.
 - The patch is keyed to the shell's current source layout. A release that
   rewrites the tray code makes `apply` fail safely instead of corrupting the app.
-- Uninstalling DeepSeek Harness does not remove the backup directory; delete
+- Uninstalling the bundle does not remove the backup directory; delete
   `<resources>/dsh-tray-restart-backups` yourself if you want it gone.
 
 ## Development
@@ -134,19 +145,23 @@ npm run check     # syntax-check every source file
 DSH_APP_DIR="C:\Program Files\DeepSeek Harness\resources" npm test
 ```
 
-The real-archive test copies the installation's `app.asar` to a temporary
-directory, patches the copy, and verifies that reversing the patch reproduces
-the original bytes. It never touches the installation.
+The suite covers the archive writer on synthetic fixtures, the bundle manifest
+contract (`dsh.bundle`, patch row, exports, locales, icon, detail document), the
+Host command registration, and a round trip against a real installation's
+`app.asar` copied into a temporary directory. It never modifies the installation.
 
 ### Layout
 
 | Path | Purpose |
 | --- | --- |
+| `index.js` | Host half: registers `/tray-restart`. |
+| `client.js` | Browser half: the Settings → Tray restart page. |
+| `lib/asar.js` | ASAR reader/writer: header parsing, entry replacement, integrity. |
+| `lib/patch.js` | The two edits, their anchors, and the reverse operation. |
+| `lib/locate.js` | Finds `resources/app.asar`. |
 | `bin/dsh-tray-restart.js` | CLI: `status`, `apply`, `restore`, `verify`. |
-| `src/asar.js` | ASAR reader/writer: header parsing, entry replacement, integrity. |
-| `src/patch.js` | The two edits, their anchors, and the reverse operation. |
-| `src/locate.js` | Finds `resources/app.asar`. |
-| `test/asar.test.js` | Fixture tests and the real-archive round trip. |
+| `test/asar.test.js` | Archive writer and real-archive round trip. |
+| `test/bundle.test.js` | Bundle contract and Host command registration. |
 
 ## License
 

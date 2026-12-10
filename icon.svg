@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Tray restart">
+  <rect x="6" y="34" width="52" height="24" rx="6" fill="#247bbf"/>
+  <rect x="16" y="40" width="32" height="4" rx="2" fill="#ffffff" opacity="0.75"/>
+  <rect x="16" y="48" width="20" height="4" rx="2" fill="#ffffff" opacity="0.45"/>
+  <path d="M32 28a14 14 0 1 1 12.1-7" fill="none" stroke="#247bbf" stroke-width="5" stroke-linecap="round"/>
+  <path d="M44 8v11h-11" fill="none" stroke="#247bbf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

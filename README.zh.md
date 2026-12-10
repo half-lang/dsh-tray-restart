@@ -1,9 +1,9 @@
 # dsh-tray-restart
 
-给 DeepSeek Harness 的系统托盘菜单加一个 **重启** 选项。
+一个给 DeepSeek Harness 系统托盘菜单加上 **重启** 选项的 bundle。
 
-DSH 的托盘菜单现在只有「打开」和「退出」。这个工具在两者之间插入一行「重启」，
-一次右键就能完整重启，不用先退出再手动启动。
+DSH 的托盘菜单只有「打开」和「退出」。本 bundle 在两者之间插入一行「重启」，
+一次右键就能完整重启。
 
 ```
 托盘图标 → 右键
@@ -16,54 +16,62 @@ DSH 的托盘菜单现在只有「打开」和「退出」。这个工具在两�
 └──────────────────┘
 ```
 
-## 为什么不是插件
+## 安装
 
-托盘图标属于 **Electron 主进程**（`@deepseek-ai/dsh-desktop` 的 `lib/main.js`）。
-DSH 插件只能运行在 Host 的 Node 进程或浏览器渲染进程里，两者都碰不到 `Tray`、
-`Menu` 和 `app.relaunch()`；宿主也没有提供重启的 IPC 通道。所以任何 Web 插件都
-做不到这件事。
+在 **设置 → 插件** 里安装，或用命令行：
 
-因此本工具直接修改打包后的外壳，做法刻意保守：
+```sh
+dsh plugin install dsh-tray-restart
+```
 
-- 只改 `resources/app.asar` 里的 **一个文件**（`lib/main.js`）；
+然后在任意会话里执行：
+
+```
+/tray-restart apply
+```
+
+完全退出 DeepSeek Harness，重新启动，右键托盘图标即可。bundle 还会在
+**设置 → 托盘重启** 增加一页，说明补丁机制并列出同样的命令。
+
+## 为什么 bundle 要改外壳
+
+托盘图标由 **Electron 主进程**创建（`@deepseek-ai/dsh-desktop` 的
+`lib/main.js`）。DSH 插件运行在 Host 的 Node 进程或浏览器渲染进程里，两者都碰不到
+`Tray`、`Menu` 和 `app.relaunch()`；宿主也没有提供重启的 IPC 通道。
+
+所以那一行菜单**无法**由任何插件在运行时创建。本 bundle 做的是管理一次小而可校验的
+`resources/app.asar` 补丁：
+
+- 只改归档里的 **一个文件**（`lib/main.js`）；
 - 只做 **插入**，并复用外壳自带的 `restartApplication` 文案（八种语言都有），
   不修改任何语言表；
 - 动手前先留一份 **校验过的备份**；
 - `restore` 能把安装恢复成 **逐字节一致** 的原样。
 
-## 环境要求
+Host 半侧执行补丁，Client 半侧在设置页里说明它。这个分工是对机制的老实交代：
+插件无法像普通开关那样切换托盘菜单项，所以它不假装可以。
 
-- Windows 上的 DeepSeek Harness **桌面版**（托盘只在 Windows 创建）。
-- Node.js 20 或更高版本。
-- 执行 `apply` 时应用必须 **完全关闭**。
+## 命令
 
-已针对 `@deepseek-ai/dsh-desktop` 0.2.2-rc.5 验证。
-
-## 用法
-
-```powershell
-# 1. 先看状态，不做任何修改
-node bin/dsh-tray-restart.js status --app "C:\Program Files\DeepSeek Harness\resources"
-
-# 2. 完全退出 DeepSeek Harness（顺便看一眼托盘里有没有残留图标）
-
-# 3. 打补丁
-node bin/dsh-tray-restart.js apply --app "C:\Program Files\DeepSeek Harness\resources"
-
-# 4. 启动 DeepSeek Harness，右键托盘图标
-```
-
-`--app` 指向包含 `app.asar` 的目录。省略时工具会依次搜索当前目录、可执行文件目录
-及其上级目录；如果找到多个安装，它会报错要求你用 `--app` 指定，不会瞎猜。
-
-### 命令
+任意会话里可用 `/tray-restart`；应用起不来时用命令行。
 
 | 命令 | 作用 |
 | --- | --- |
-| `status` | 显示安装位置、外壳版本、补丁状态和备份。只读。 |
+| `status` | 显示安装位置、归档大小、补丁状态和备份。只读。命令行版本还会显示外壳版本。 |
 | `apply` | 备份 `app.asar`，插入托盘选项，重新读取归档进行校验。 |
 | `restore` | 把备份复制回去并校验哈希。 |
-| `verify` | 重新读取归档，确认补丁存在且可回滚。 |
+| `verify` | 仅命令行。重新读取归档，确认补丁存在且可回滚。 |
+
+命令行用法：
+
+```powershell
+node bin/dsh-tray-restart.js status  --app "C:\Program Files\DeepSeek Harness\resources"
+node bin/dsh-tray-restart.js apply   --app "C:\Program Files\DeepSeek Harness\resources"
+node bin/dsh-tray-restart.js restore --app "C:\Program Files\DeepSeek Harness\resources"
+```
+
+`--app` 指向包含 `app.asar` 的目录。省略时会依次搜索当前目录、`DSH_INSTALL_DIR`、
+可执行文件目录及其上级目录；找到多个安装会报错要求指定，不会瞎猜。
 
 退出码：`0` 成功，`1` 失败，`2` 表示 `verify` 发现补丁缺失。
 
@@ -110,11 +118,12 @@ restart: () => {
 ## 限制
 
 - 仅 Windows。托盘图标只在 `process.platform === "win32"` 下创建。
-- DSH 升级会替换 `app.asar`，补丁随之消失。升级后重新执行 `apply` 即可，工具能
-  识别出这是新归档并重新打补丁。
+- 需要重启一次才生效。补丁无法在已经运行的进程里生效，因为该进程早已读过 `app.asar`。
+- DSH 升级会替换 `app.asar`，补丁随之消失。升级后重新执行 `/tray-restart apply`，
+  工具能识别出这是新归档。
 - 补丁绑定外壳当前的代码结构。如果某次发版重写了托盘相关代码，`apply` 会安全失败
   而不是把应用改坏。
-- 卸载 DeepSeek Harness 不会删除备份目录；想清掉请自行删除
+- 卸载 bundle 不会删除备份目录；想清掉请自行删除
   `<resources>/dsh-tray-restart-backups`。
 
 ## 开发
@@ -125,18 +134,22 @@ npm run check     # 对所有源文件做语法检查
 DSH_APP_DIR="C:\Program Files\DeepSeek Harness\resources" npm test
 ```
 
-真实归档测试会把安装目录的 `app.asar` 复制到临时目录，在副本上打补丁，然后验证
-撤销补丁能得到原始字节。它不会改动真实安装。
+测试覆盖：合成归档上的读写器、bundle 清单契约（`dsh.bundle`、patch 行、exports、
+locale、图标、详情文档）、Host 命令注册，以及把真实安装的 `app.asar` 复制到临时
+目录后的往返测试。它不会改动真实安装。
 
 ### 目录结构
 
 | 路径 | 作用 |
 | --- | --- |
-| `bin/dsh-tray-restart.js` | 命令行入口：`status`、`apply`、`restore`、`verify`。 |
-| `src/asar.js` | ASAR 读写：解析头部、替换条目、重算完整性。 |
-| `src/patch.js` | 两处改动、它们的锚点以及反向操作。 |
-| `src/locate.js` | 定位 `resources/app.asar`。 |
-| `test/asar.test.js` | 合成归档测试与真实归档往返测试。 |
+| `index.js` | Host 半侧：注册 `/tray-restart`。 |
+| `client.js` | 浏览器半侧：设置 → 托盘重启页面。 |
+| `lib/asar.js` | ASAR 读写：解析头部、替换条目、重算完整性。 |
+| `lib/patch.js` | 两处改动、它们的锚点以及反向操作。 |
+| `lib/locate.js` | 定位 `resources/app.asar`。 |
+| `bin/dsh-tray-restart.js` | 命令行：`status`、`apply`、`restore`、`verify`。 |
+| `test/asar.test.js` | 归档读写器与真实归档往返。 |
+| `test/bundle.test.js` | bundle 契约与 Host 命令注册。 |
 
 ## 许可
 
