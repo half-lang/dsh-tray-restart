@@ -1,0 +1,47 @@
+{
+  "name": "dsh-tray-restart",
+  "version": "1.0.0",
+  "description": "Add a Restart item to the DeepSeek Harness system tray menu, with a verified backup and one-command rollback.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "dsh-tray-restart": "./bin/dsh-tray-restart.js"
+  },
+  "exports": {
+    ".": "./src/patch.js",
+    "./asar": "./src/asar.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "check": "node --check bin/dsh-tray-restart.js && node --check src/asar.js && node --check src/patch.js && node --check src/locate.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "tray",
+    "restart",
+    "asar",
+    "patch",
+    "electron",
+    "windows"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/half-lang/dsh-tray-restart.git"
+  },
+  "author": "half-lang",
+  "bugs": {
+    "url": "https://github.com/half-lang/dsh-tray-restart/issues"
+  },
+  "homepage": "https://github.com/half-lang/dsh-tray-restart#readme"
+}
