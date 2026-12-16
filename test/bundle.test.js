@@ -66,6 +66,31 @@ test('the client half registers into settings.section and cleans up', () => {
   assert.match(client, /ctx\.effect\(/);
 });
 
+test('the client inject list names the package that owns the settings slot', () => {
+  const inject = manifest.dsh.client.inject;
+  assert.ok(Array.isArray(inject), 'dsh.client.inject must be an array');
+  assert.ok(inject.length > 0, 'the page should wait for the settings surface');
+  assert.ok(
+    inject.includes('@deepseek-ai/dsh-client-ui-settings'),
+    'settings.section is declared by @deepseek-ai/dsh-client-ui-settings',
+  );
+  // `@deepseek-ai/dsh-client-runtime` was removed in DSH 0.3.0. The module graph
+  // tolerates a name it cannot resolve, so a stale entry fails silently and only
+  // costs the load-order guarantee — catch it here instead.
+  assert.equal(
+    inject.includes('@deepseek-ai/dsh-client-runtime'),
+    false,
+    'dsh-client-runtime no longer exists; do not inject it',
+  );
+});
+
+test('the manifest declares the DSH releases the shell patch supports', () => {
+  const range = manifest.engines?.dsh;
+  assert.equal(typeof range, 'string', 'engines.dsh must be a SemVer range');
+  assert.ok(range.includes('^0.2.2-rc.5'), 'the shell layout verified on 0.2.2-rc.5 is still supported');
+  assert.ok(range.includes('^0.3.0-rc.2'), 'the shell layout verified on 0.3.0-rc.2 is supported');
+});
+
 test('locales declare meta.title and meta.description', () => {
   for (const locale of ['en', 'zh']) {
     const dict = JSON.parse(read(`locale/${locale}.json`));

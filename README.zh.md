@@ -33,6 +33,13 @@ dsh plugin install dsh-tray-restart
 完全退出 DeepSeek Harness，重新启动，右键托盘图标即可。bundle 还会在
 **设置 → 托盘重启** 增加一页，说明补丁机制并列出同样的命令。
 
+## 支持的 DSH 版本
+
+`engines.dsh` 为 `^0.2.2-rc.5 || ^0.3.0-rc.2`，即两版已核对过托盘代码的外壳结构：
+补丁的两个锚点在两版中都恰好匹配一次。其它版本 DSH 会以 `incompatible-version`
+拒绝加载，而不是去应用一个没验证过的补丁。若某个新版本的托盘代码仍然匹配，重新
+核对锚点后放宽这个范围即可。
+
 ## 为什么 bundle 要改外壳
 
 托盘图标由 **Electron 主进程**创建（`@deepseek-ai/dsh-desktop` 的

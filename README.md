@@ -34,6 +34,14 @@ Quit DeepSeek Harness completely, start it again, and right-click the tray icon.
 The bundle also adds **Settings → Tray restart**, which explains the patch and
 shows the same commands.
 
+## Supported DSH versions
+
+`engines.dsh` is `^0.2.2-rc.5 || ^0.3.0-rc.2`: the two shell layouts whose tray
+code has been checked, with both patch anchors matching exactly once in each.
+DSH refuses any other release with `incompatible-version` instead of applying a
+patch that was never verified against it. Widening the range is a one-line change
+once a new release's anchors have been re-checked.
+
 ## Why a bundle patches the shell
 
 The tray icon is created by the **Electron main process**
