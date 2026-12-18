@@ -86,7 +86,7 @@ async function reportStatus(ctx, config) {
     `Shell: ${info.shell === undefined ? 'unknown' : `${info.shell.name} ${info.shell.version ?? '(unknown)'}`}`,
     `Tray patch: ${info.patched ? 'applied' : 'not applied'}`,
     `Backup: ${backupLine}`,
-    `Automatic apply: ${auto.state}${auto.note === undefined ? '' : ` (${auto.note})`}`,
+    `Automatic apply: ${auto.state}`,
     '',
     info.patched
       ? 'Right-click the tray icon to use Restart. A DSH update replaces app.asar, so the patch is gone after an upgrade until it is applied again.'
