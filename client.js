@@ -32,6 +32,13 @@ window.__ModuleLoader__.load({
         whyTitle: 'Why this is a shell patch',
         whyBody:
           'The tray icon belongs to the Electron main process. Plugins run in the Host and the browser, and neither can reach the tray or relaunch the app, so the menu row has to be written into the packaged shell. This bundle manages that edit for you.',
+        autoTitle: 'Automatic apply',
+        autoOff:
+          'Off by default. Run /tray-restart auto on and this bundle re-applies the patch at every start, including right after a DSH update replaced app.asar.',
+        autoOn:
+          'On. At every start this bundle checks the archive and re-applies the patch when it is missing. The write happens a few seconds after startup and never blocks the interface.',
+        autoSafety:
+          'Applying writes app.asar while DeepSeek Harness runs. The patched file is appended at the end of the archive and only its own entry is repointed, so the running process keeps reading every other file from the position it already knows. The row still appears only after the next start, because the tray menu is built once during startup.',
         applyTitle: 'Apply it',
         step1: 'Run /tray-restart apply in any session.',
         step2: 'Quit DeepSeek Harness completely.',
@@ -42,12 +49,17 @@ window.__ModuleLoader__.load({
         cmdStatus: 'check whether the patch is applied',
         cmdApply: 'add the tray Restart item',
         cmdRestore: 'put the original app.asar back',
+        cmdAutoOn: 'apply the patch at every start',
+        cmdAutoOff: 'stop applying it automatically',
         keepTitle: 'Keep in mind',
         limitPlatformLabel: 'Windows only',
         limitPlatformValue: 'The tray icon is created only on Windows.',
         limitUpdateLabel: 'After updates',
         limitUpdateValue:
-          'A DSH update replaces app.asar and removes the patch. Run /tray-restart apply again.',
+          'A DSH update replaces app.asar and removes the patch. Run /tray-restart apply again, or leave automatic apply on.',
+        limitBackupLabel: 'Backups',
+        limitBackupValue:
+          'A backup is only restored while it still matches the archive on disk. After an update the old backup is discarded instead of downgrading the app.',
         limitVersionLabel: 'Version bound',
         limitVersionValue:
           'The patch matches a specific shell layout. On an unsupported build it stops and leaves the archive untouched instead of guessing.',
@@ -60,6 +72,13 @@ window.__ModuleLoader__.load({
         whyTitle: '为什么需要修改外壳',
         whyBody:
           '托盘图标属于 Electron 主进程。插件运行在 Host 和浏览器里，两者都碰不到托盘，也无法重启应用，所以这行菜单只能写进打包后的外壳。本插件替你管理这次修改。',
+        autoTitle: '自动执行',
+        autoOff:
+          '默认关闭。执行 /tray-restart auto on 后，本插件会在每次启动时自动补上补丁，包括 DSH 升级替换 app.asar 之后。',
+        autoOn:
+          '已开启。每次启动都会检查归档，发现补丁缺失就自动补上。写入发生在启动几秒后，不会阻塞界面。',
+        autoSafety:
+          '打补丁会在 DSH 运行期间写入 app.asar。新内容追加到归档末尾，只改它自己那一条的偏移，所以运行中的进程按原有位置读取其它文件仍然正确。菜单行本身仍要下次启动才出现，因为托盘菜单在启动时就已建好。',
         applyTitle: '启用步骤',
         step1: '在任意会话里执行 /tray-restart apply。',
         step2: '完全退出 DeepSeek Harness。',
@@ -69,11 +88,17 @@ window.__ModuleLoader__.load({
         cmdStatus: '查看补丁是否已应用',
         cmdApply: '加入托盘「重启」项',
         cmdRestore: '恢复原始 app.asar',
+        cmdAutoOn: '每次启动自动补上补丁',
+        cmdAutoOff: '停止自动补丁',
         keepTitle: '注意事项',
         limitPlatformLabel: '仅限 Windows',
         limitPlatformValue: '托盘图标只在 Windows 上创建。',
         limitUpdateLabel: '升级之后',
-        limitUpdateValue: 'DSH 升级会替换 app.asar 并移除补丁，需要重新执行 /tray-restart apply。',
+        limitUpdateValue:
+          'DSH 升级会替换 app.asar 并移除补丁，需要重新执行 /tray-restart apply，或让自动执行保持开启。',
+        limitBackupLabel: '备份',
+        limitBackupValue:
+          '只有在备份仍与磁盘上的归档匹配时才会用它恢复。升级之后旧备份会被丢弃，而不是把应用降级回去。',
         limitVersionLabel: '版本绑定',
         limitVersionValue:
           '补丁匹配特定的外壳结构。遇到不支持的版本会安全中止，保持归档原样，而不是靠猜去改。',
@@ -144,6 +169,15 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dtr-card' },
+            h('h2', { className: 'dtr-card-title' }, t('autoTitle')),
+            h('p', { className: 'dtr-note' }, t('autoOff')),
+            h('p', { className: 'dtr-note' }, t('autoOn')),
+            h('p', { className: 'dtr-note' }, t('autoSafety')),
+          ),
+
+          h(
+            'div',
+            { className: 'dtr-card' },
             h('h2', { className: 'dtr-card-title' }, t('applyTitle')),
             h(
               'ol',
@@ -180,6 +214,18 @@ window.__ModuleLoader__.load({
                 h('code', { className: 'dtr-inline-code' }, '/tray-restart restore'),
                 h('span', { className: 'dtr-command-note' }, t('cmdRestore')),
               ),
+              h(
+                'div',
+                { className: 'dtr-command' },
+                h('code', { className: 'dtr-inline-code' }, '/tray-restart auto on'),
+                h('span', { className: 'dtr-command-note' }, t('cmdAutoOn')),
+              ),
+              h(
+                'div',
+                { className: 'dtr-command' },
+                h('code', { className: 'dtr-inline-code' }, '/tray-restart auto off'),
+                h('span', { className: 'dtr-command-note' }, t('cmdAutoOff')),
+              ),
             ),
           ),
 
@@ -189,6 +235,7 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'dtr-card-title' }, t('keepTitle')),
             h(Row, { label: t('limitPlatformLabel'), value: t('limitPlatformValue') }),
             h(Row, { label: t('limitUpdateLabel'), value: t('limitUpdateValue') }),
+            h(Row, { label: t('limitBackupLabel'), value: t('limitBackupValue') }),
             h(Row, { label: t('limitVersionLabel'), value: t('limitVersionValue') }),
           ),
         );

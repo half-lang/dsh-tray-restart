@@ -131,6 +131,82 @@ test('the host half exports an apply function and injects commands', async () =>
   assert.deepEqual(host.inject, ['commands']);
 });
 
+test('automatic apply is off unless the stored switch says otherwise', async () => {
+  const host = await import('../index.js');
+  // No entry and no config: the plugin must never patch an installation that the
+  // user did not opt into.
+  assert.deepEqual(await host.internals.readAutoSetting(undefined), {
+    enabled: false,
+    state: 'off',
+    note: 'no plugin entry',
+  });
+  assert.equal((await host.internals.readAutoSetting({ fiber: { entry: {} } })).enabled, false);
+  assert.equal(
+    (await host.internals.readAutoSetting({ fiber: { entry: { config: { autoApply: true } } } }))
+      .enabled,
+    true,
+  );
+});
+
+test('the startup pass does nothing while automatic apply is off', async () => {
+  const host = await import('../index.js');
+  let touched = false;
+  const ctx = {
+    fiber: { entry: { config: { autoApply: false } } },
+    get: () => {
+      touched = true;
+      return undefined;
+    },
+    effect: () => {},
+    commands: { register: () => () => {} },
+  };
+  // Resolving an installation would be the first side effect; an opted-out pass
+  // must return before it and before any config read.
+  await host.internals.runStartupApply(ctx);
+  assert.equal(touched, false, 'the disabled path must not read services or write files');
+});
+
+test('turning automatic apply on requires the config editor', async () => {
+  const host = await import('../index.js');
+  const ctx = { fiber: { entry: {} }, get: () => undefined };
+  await assert.rejects(
+    () => host.internals.writeAutoSetting(ctx, true),
+    /configEditor service is unavailable/,
+  );
+  await assert.rejects(
+    () => host.internals.writeAutoSetting({ get: () => ({ edit() {} }) }, true),
+    /does not expose the plugin entry/,
+  );
+});
+
+test('the command advertises the automatic-apply subcommands', async () => {
+  const host = await import('../index.js');
+  const registered = [];
+  host.apply({
+    // Run the factory so the command registration actually happens, and keep the
+    // disposer so the startup timer is cleared when the test ends.
+    effect(factory) {
+      const disposer = factory();
+      return () => {
+        if (typeof disposer === 'function') disposer();
+      };
+    },
+    get: () => undefined,
+    fiber: { entry: {} },
+    commands: {
+      register(definition) {
+        registered.push(definition);
+        return () => {};
+      },
+    },
+  });
+  assert.equal(registered.length, 1);
+  assert.match(registered[0].input.hint, /auto on/);
+  const usage = await host.internals.runCommand('nonsense', undefined);
+  assert.match(usage, /auto on/);
+  assert.match(usage, /auto off/);
+});
+
 test('the host half registers a slash command named tray-restart', async () => {
   const host = await import('../index.js');
   const registered = [];

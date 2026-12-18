@@ -16,6 +16,7 @@ import { test } from 'node:test';
 
 import {
   align4,
+  appendEntry,
   buildHeaderBuffer,
   computeHeaderLayout,
   computeIntegrity,
@@ -149,6 +150,86 @@ test('replaceEntry is a no-op when the transform returns the same bytes', async 
     assert.equal(outcome.changed, false);
     const hashAfter = createHash('sha256').update(await readFile(archivePath)).digest('hex');
     assert.equal(hashAfter, hashBefore);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('appendEntry leaves every other entry at its current file position', async () => {
+  const dir = await tempDir('dsh-tray-restart-');
+  try {
+    const archivePath = join(dir, 'app.asar');
+    await writeFixtureArchive(archivePath, {
+      'lib/main.js': 'const a = 1;\n',
+      'lib/other.js': 'console.log("other");\n',
+      'renderer/page.html': '<html></html>\n',
+    });
+
+    const before = await readArchive(archivePath);
+    const beforeMap = new Map(
+      listEntries(before.header)
+        .filter((item) => !item.entry.unpacked)
+        .map((item) => [item.path, { ...item.entry }]),
+    );
+    const beforeSize = (await stat(archivePath)).size;
+
+    const replacement = 'const a = 1;\nconst b = 2;\n';
+    const outcome = await appendEntry(archivePath, 'lib/main.js', () =>
+      Buffer.from(replacement, 'utf8'),
+    );
+    assert.equal(outcome.changed, true);
+    assert.equal(outcome.strategy, 'append');
+
+    const after = await readArchive(archivePath);
+    const afterMap = new Map(
+      listEntries(after.header)
+        .filter((item) => !item.entry.unpacked)
+        .map((item) => [item.path, item.entry]),
+    );
+
+    // The header padding must not change, or every offset would move with it.
+    assert.equal(after.layout.dataOffset, before.layout.dataOffset);
+
+    // Exactly one entry moves: the one that was rewritten.
+    const moved = [...beforeMap.keys()].filter(
+      (path) => Number(beforeMap.get(path).offset) !== Number(afterMap.get(path).offset),
+    );
+    assert.deepEqual(moved, ['lib/main.js']);
+
+    // A running process reads other entries by their cached offsets, so their
+    // bytes at the old absolute position must still be what the header says.
+    for (const path of ['lib/other.js', 'renderer/page.html']) {
+      const buffer = await readEntry(archivePath, afterMap.get(path), after.layout.dataOffset);
+      assert.equal(buffer.toString('utf8'), (await readEntry(
+        archivePath,
+        beforeMap.get(path),
+        before.layout.dataOffset,
+      )).toString('utf8'));
+    }
+
+    // The rewritten entry reads back at its new appended position.
+    const mainText = (
+      await readEntry(archivePath, afterMap.get('lib/main.js'), after.layout.dataOffset)
+    ).toString('utf8');
+    assert.equal(mainText, replacement);
+
+    // The old bytes stay behind as an unreferenced hole, so the file grows.
+    assert.ok((await stat(archivePath)).size > beforeSize);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('appendEntry is a no-op when the transform returns the same bytes', async () => {
+  const dir = await tempDir('dsh-tray-restart-');
+  try {
+    const archivePath = join(dir, 'app.asar');
+    await writeFixtureArchive(archivePath, { 'lib/main.js': 'unchanged\n' });
+    const before = createHash('sha256').update(await readFile(archivePath)).digest('hex');
+    const outcome = await appendEntry(archivePath, 'lib/main.js', (current) => Buffer.from(current));
+    assert.equal(outcome.changed, false);
+    const after = createHash('sha256').update(await readFile(archivePath)).digest('hex');
+    assert.equal(after, before);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

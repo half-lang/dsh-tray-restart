@@ -42,6 +42,34 @@ DSH refuses any other release with `incompatible-version` instead of applying a
 patch that was never verified against it. Widening the range is a one-line change
 once a new release's anchors have been re-checked.
 
+## Applying automatically
+
+Every DSH update replaces `app.asar`, which removes the patch. Rather than
+remembering to re-run the command, turn automatic apply on once:
+
+```
+/tray-restart auto on
+```
+
+From then on the bundle checks the archive a few seconds after startup and
+re-applies the patch whenever it is missing — including the first start after an
+update. It is **off by default**, because it edits files in the installation
+directory without asking each time. `/tray-restart auto off` turns it off again,
+and `/tray-restart status` reports the current setting.
+
+Two properties make writing to a running installation safe:
+
+- **The write appends.** The patched `lib/main.js` is copied to the end of the
+  archive and only that one entry is repointed. Every other entry keeps its exact
+  file position, so the running DSH process — which cached the archive header at
+  startup — still reads every other file from the offset it already knows.
+- **A backup belongs to one build.** The archive hash is recorded beside the
+  backup. After an update the old backup no longer matches, so it is discarded
+  and replaced instead of being restored over the new build.
+
+What it cannot do is make the row appear immediately. The tray menu is built once
+during startup, so the new row is there on the *next* start either way.
+
 ## Why a bundle patches the shell
 
 The tray icon is created by the **Electron main process**
@@ -72,6 +100,7 @@ be started.
 | `status` | Reports the installation, archive size, patch state, and backup. Read-only. The CLI also prints the shell version. |
 | `apply` | Backs up `app.asar`, inserts the tray item, re-reads the archive to verify. |
 | `restore` | Copies the backup back and verifies the hash. |
+| `auto on` / `auto off` | Persists the automatic-apply switch used by later starts. |
 | `verify` | CLI only. Re-reads the archive, checks the patch is present and reversible. |
 
 The CLI takes the same subcommands:
@@ -122,13 +151,16 @@ untouched rather than guessing.
 - **Backup.** `apply` copies `app.asar` to
   `<resources>/dsh-tray-restart-backups/app.asar.orig` and verifies the copy's
   SHA-256 before modifying anything.
+- **Build-bound backup.** `backup.json` beside the backup records the original and
+  patched archive hashes. After a DSH update the old backup no longer matches, so
+  it is discarded instead of being restored over the newer build.
 - **Verification.** After writing, the tool re-reads the archive and confirms the
   patch is present. If that check fails it restores the backup automatically.
 - **Reversibility.** The patch only inserts text, so `restore` reproduces the
   original file exactly; the test suite asserts this against a real archive.
 - **Integrity records.** Electron validates a per-entry SHA-256 when it reads
   from an asar. `apply` recomputes the `integrity` block for the rewritten entry
-  and shifts the `offset` of every following entry, so nothing else is disturbed.
+  and repoints only that entry, so every other integrity record stays valid.
 - **In-place write.** The archive is written through the existing file handle
   rather than replaced by rename, which keeps working when another process still
   holds the file open.
