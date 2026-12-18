@@ -18,13 +18,11 @@
  * @module dsh-tray-restart
  */
 
-import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { findInstallations } from './lib/locate.js';
 import {
-  EDITS,
   applyPatch,
   describeInstallation,
   restorePatch,
@@ -259,6 +257,4 @@ export const internals = {
   writeAutoSetting,
   runStartupApply,
   resolveInstallation,
-  EDITS,
-  existsSync,
 };
