@@ -138,7 +138,6 @@ test('automatic apply is off unless the stored switch says otherwise', async () 
   assert.deepEqual(await host.internals.readAutoSetting(undefined), {
     enabled: false,
     state: 'off',
-    note: 'no plugin entry',
   });
   assert.equal((await host.internals.readAutoSetting({ fiber: { entry: {} } })).enabled, false);
   assert.equal(

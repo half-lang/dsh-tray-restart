@@ -73,10 +73,10 @@ function resolveInstallation() {
 }
 
 /** Report the current state without writing anything. */
-async function reportStatus(ctx) {
+async function reportStatus(ctx, config) {
   const installation = resolveInstallation();
   const info = await describeInstallation(installation.resourcesDir);
-  const auto = await readAutoSetting(ctx);
+  const auto = await readAutoSetting(ctx, config);
   const backupLine = info.backupExists
     ? `${info.backupPath}${info.backupUsable ? '' : ` (unusable: ${info.backupReason})`}`
     : 'none';
@@ -100,10 +100,12 @@ async function reportStatus(ctx) {
  * `configEditor` is the documented way for a plugin to persist its own settings,
  * and reading the live entry's config is how the current value is known.
  */
-async function readAutoSetting(ctx) {
+async function readAutoSetting(ctx, config) {
   const entry = ctx?.fiber?.entry;
-  if (entry === undefined) return { enabled: false, state: 'off', note: 'no plugin entry' };
-  const current = entry.config ?? entry.options?.config ?? {};
+  // Prefer the config this activation received; fall back to the entry's raw
+  // config so a command still answers when the row was loaded without one.
+  const current =
+    config ?? entry?.options?.config ?? entry?.config ?? {};
   const enabled = current[AUTO_FIELD] === true;
   return { enabled, state: enabled ? 'on' : 'off' };
 }
@@ -156,9 +158,9 @@ async function restoreAndDescribe() {
  * @param {string} rawInput - Everything the user typed after the command name.
  * @param {object} [ctx] - Plugin context, needed by the `auto` subcommands.
  */
-async function runCommand(rawInput, ctx) {
+async function runCommand(rawInput, ctx, config) {
   const input = rawInput.trim().toLowerCase();
-  if (input === '' || input === 'status') return reportStatus(ctx);
+  if (input === '' || input === 'status') return reportStatus(ctx, config);
   if (input === 'apply') return applyAndDescribe();
   if (input === 'restore') return restoreAndDescribe();
 
@@ -166,7 +168,7 @@ async function runCommand(rawInput, ctx) {
   if (auto !== null) {
     const action = auto[1] ?? 'status';
     if (action === 'status') {
-      const setting = await readAutoSetting(ctx);
+      const setting = await readAutoSetting(ctx, config);
       return `Automatic apply is ${setting.state}.`;
     }
     const enabled = action === 'on';
@@ -191,8 +193,8 @@ async function runCommand(rawInput, ctx) {
  * Failures are logged rather than surfaced: this runs during startup, and a
  * modal error for a cosmetic tray row would be worse than a missing row.
  */
-async function runStartupApply(ctx) {
-  const setting = await readAutoSetting(ctx);
+async function runStartupApply(ctx, config) {
+  const setting = await readAutoSetting(ctx, config);
   if (!setting.enabled) return;
 
   const installation = resolveInstallation();
@@ -214,7 +216,7 @@ async function runStartupApply(ctx) {
  * Register the slash command and, when enabled, the startup pass.
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
-export function apply(ctx) {
+export function apply(ctx, config) {
   ctx.effect(
     () =>
       ctx.commands.register({
@@ -223,7 +225,7 @@ export function apply(ctx) {
         input: { hint: '[status|apply|restore|auto on|auto off]' },
         async handler(invocation) {
           try {
-            const text = await runCommand(invocation.rawInput, ctx);
+            const text = await runCommand(invocation.rawInput, ctx, config);
             return { kind: 'success', text };
           } catch (error) {
             return {
@@ -239,7 +241,7 @@ export function apply(ctx) {
   // The timer is owned by this effect, so disposing the plugin cancels a pass
   // that has not run yet.
   const timer = setTimeout(() => {
-    runStartupApply(ctx).catch((error) => {
+    runStartupApply(ctx, config).catch((error) => {
       console.warn('tray-restart: the automatic apply failed:', error?.message ?? error);
     });
   }, STARTUP_DELAY_MS);
